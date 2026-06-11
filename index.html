@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<!--
+  ┌─────────────────────────────────────────────────────────┐
+  │  Viewing the source instead of rolling the dice, huh?   │
+  │                                                         │
+  │       "I guess devs never play games fairly."           │
+  │                                                         │
+  │  The seals are down here in plain text. Take what you   │
+  │  came for — but the d20 will remember this.    🎲       │
+  └─────────────────────────────────────────────────────────┘
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dew_Drunk — Level 20 Developer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --dew: #aaff00;
+    --dew-dim: #6fae12;
+    --dew-dark: #0a140a;
+    --ink: #d8ffd0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #04080a;
+    overflow: hidden;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--ink);
+    user-select: none;
+  }
+  #scene { position: fixed; inset: 0; display: block; }
+
+  /* ---------- header ---------- */
+  #hud {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    display: flex; flex-direction: column;
+    z-index: 10;
+  }
+  header {
+    padding: 28px 36px 0;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .brand h1 {
+    font-family: 'Cinzel', serif;
+    font-weight: 800;
+    font-size: clamp(28px, 5vw, 52px);
+    letter-spacing: 2px;
+    color: var(--dew);
+    text-shadow: 0 0 18px #aaff0088, 0 0 60px #aaff0033;
+  }
+  .brand h1 .lowbit { color: #e8ffe0; }
+  .brand .tag {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--dew-dim);
+    letter-spacing: 1px;
+  }
+  .brand .class-line {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #9adf6a;
+    border-left: 3px solid var(--dew);
+    padding-left: 10px;
+    line-height: 1.7;
+  }
+  nav { pointer-events: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  nav button {
+    font-family: 'Cinzel', serif;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 2px;
+    background: #0d1a0dcc;
+    color: var(--ink);
+    border: 1px solid #3c5f1f;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: all .18s ease;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  nav button:hover, nav button.active {
+    background: var(--dew);
+    color: #06120a;
+    box-shadow: 0 0 22px #aaff0066;
+    text-shadow: none;
+  }
+
+  /* ---------- roll UI ---------- */
+  #roll-zone {
+    margin-top: auto;
+    padding: 0 36px 34px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  #result {
+    min-height: 58px;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all .35s ease;
+  }
+  #result.show { opacity: 1; transform: translateY(0); }
+  #result .num {
+    font-family: 'Cinzel', serif; font-weight: 800;
+    font-size: 34px; color: var(--dew);
+    text-shadow: 0 0 16px #aaff0099;
+  }
+  #result .num.crit { color: #ffe93d; text-shadow: 0 0 22px #ffe93d99; }
+  #result .num.fumble { color: #ff5544; text-shadow: 0 0 22px #ff554499; }
+  #result .flavor { font-size: 13px; color: #b8e89a; margin-top: 2px; }
+  #roll-btn {
+    pointer-events: auto;
+    font-family: 'Cinzel', serif; font-weight: 800;
+    font-size: 16px; letter-spacing: 3px;
+    color: #06120a;
+    background: linear-gradient(180deg, #c6ff3d, #7ed321);
+    border: none; padding: 14px 44px;
+    cursor: pointer;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    box-shadow: 0 0 30px #aaff0055;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  #roll-btn:hover { transform: translateY(-2px); box-shadow: 0 0 44px #aaff0088; }
+  #roll-btn:active { transform: translateY(1px); }
+  #roll-btn:disabled { filter: grayscale(.7); cursor: wait; }
+  #hint { font-size: 11px; color: #5d8a3a; letter-spacing: 1px; }
+
+  /* ---------- panel ---------- */
+  #panel {
+    position: fixed;
+    top: 0; right: 0; height: 100%;
+    width: min(440px, 92vw);
+    background: linear-gradient(200deg, #0c180ce8, #050b06f2);
+    border-left: 1px solid #3c5f1f;
+    box-shadow: -20px 0 60px #000a;
+    transform: translateX(105%);
+    transition: transform .4s cubic-bezier(.2,.9,.25,1);
+    z-index: 20;
+    padding: 34px 30px;
+    overflow-y: auto;
+    backdrop-filter: blur(6px);
+  }
+  #panel.open { transform: translateX(0); }
+  #panel .close {
+    position: absolute; top: 18px; right: 18px;
+    background: none; border: 1px solid #3c5f1f; color: var(--ink);
+    width: 32px; height: 32px; cursor: pointer; font-size: 16px;
+  }
+  #panel .close:hover { background: var(--dew); color: #06120a; }
+  #panel h2 {
+    font-family: 'Cinzel', serif; font-weight: 800;
+    color: var(--dew); letter-spacing: 2px; font-size: 24px;
+    margin-bottom: 4px;
+  }
+  #panel .check {
+    font-size: 11px; color: #5d8a3a; margin-bottom: 22px; letter-spacing: 1px;
+  }
+  #panel p { font-size: 13.5px; line-height: 1.8; color: #cdeebe; margin-bottom: 14px; }
+  #panel em { color: var(--dew); font-style: normal; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+  .stat {
+    border: 1px solid #3c5f1f; text-align: center; padding: 12px 6px;
+    background: #0a140add;
+  }
+  .stat .ab { font-size: 10px; letter-spacing: 2px; color: #8cc060; }
+  .stat .sc { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 800; color: var(--dew); }
+  .stat .mod { font-size: 10px; color: #6fae45; }
+
+  .skill-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 8px 2px; border-bottom: 1px dashed #294a18; }
+  .skill-row .pips { color: var(--dew); letter-spacing: 2px; }
+
+  .quest {
+    border: 1px solid #3c5f1f; padding: 16px; margin-bottom: 14px;
+    background: #0a140add;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  }
+  .quest h3 { font-family: 'Cinzel', serif; color: var(--dew); font-size: 15px; letter-spacing: 1px; margin-bottom: 6px; }
+  .quest .meta { font-size: 10px; color: #6fae45; letter-spacing: 1px; margin-bottom: 8px; }
+  .quest p { font-size: 12.5px; margin-bottom: 0; }
+
+  .contact-link {
+    display: block; padding: 13px 16px; margin-bottom: 12px;
+    border: 1px solid #3c5f1f; color: var(--ink); text-decoration: none;
+    font-size: 13px; letter-spacing: 1px; background: #0a140add;
+    transition: all .15s ease;
+  }
+  .contact-link:hover { background: var(--dew); color: #06120a; box-shadow: 0 0 18px #aaff0055; }
+  .contact-link span { color: var(--dew); margin-right: 10px; }
+  .contact-link:hover span { color: #06120a; }
+  .sealed { pointer-events: none; filter: blur(3px); opacity: .65; }
+  .lock-hint { font-size: 11px !important; color: #5d8a3a !important; letter-spacing: 1px; }
+
+  @media (max-width: 700px) {
+    header { padding: 18px 18px 0; }
+    #roll-zone { padding-bottom: 22px; }
+    .brand .class-line { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <header>
+    <div class="brand">
+      <h1>dew<span class="lowbit">_</span>Drunk</h1>
+      <div class="tag">// mountain dew's dew &nbsp;·&nbsp; condensed at 3am</div>
+      <div class="class-line">
+        Level 20 Monk &nbsp;·&nbsp; Way of the Caffeinated Fist<br>
+        Alignment: Chaotic Neutral &nbsp;·&nbsp; HP: 99 (regen on Dew) &nbsp;·&nbsp; Ki: ∞ while Dew lasts
+      </div>
+    </div>
+    <nav>
+      <button data-section="about">ABOUT</button>
+      <button data-section="stats">STATS</button>
+      <button data-section="quests">QUESTS</button>
+      <button data-section="contact">CONTACT</button>
+    </nav>
+  </header>
+
+  <div id="roll-zone">
+    <div id="result"><div class="num"></div><div class="flavor"></div></div>
+    <button id="roll-btn">ROLL THE D20</button>
+    <div id="hint">— or click the die directly. fate is clickable —</div>
+  </div>
+</div>
+
+<aside id="panel">
+  <button class="close" title="close">✕</button>
+  <div id="panel-content"></div>
+</aside>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   SCENE
+============================================================ */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04080a);
+scene.fog = new THREE.FogExp2(0x04120a, 0.045);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 2.6, 9);
+
+scene.add(new THREE.AmbientLight(0x224422, 1.2));
+const key = new THREE.PointLight(0xaaff33, 130, 40);
+key.position.set(4, 7, 5);
+scene.add(key);
+const rim = new THREE.PointLight(0x33ffaa, 70, 30);
+rim.position.set(-6, 3, -4);
+scene.add(rim);
+const under = new THREE.PointLight(0x7ed321, 30, 12);
+under.position.set(0, -1, 2);
+scene.add(under);
+
+/* ---------- neon grid floor ---------- */
+function gridTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#05100a';
+  x.fillRect(0, 0, 512, 512);
+  x.strokeStyle = '#1d4a14';
+  x.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke();
+    x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke();
+  }
+  x.strokeStyle = '#3f9420';
+  x.lineWidth = 3;
+  x.strokeRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(24, 24);
+  return t;
+}
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(160, 160),
+  new THREE.MeshStandardMaterial({ map: gridTexture(), roughness: 0.35, metalness: 0.6 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -1.4;
+scene.add(floor);
+
+/* ============================================================
+   THE D20
+============================================================ */
+const DIE_RADIUS = 1.7;
+const BASE_Y = 1.1;
+
+function faceTexture(n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, '#173a12');
+  g.addColorStop(1, '#0b1f0a');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 256, 256);
+  // face triangle edge glow
+  x.strokeStyle = '#aaff0055';
+  x.lineWidth = 10;
+  x.beginPath();
+  x.moveTo(128, 8); x.lineTo(14, 206); x.lineTo(242, 206); x.closePath();
+  x.stroke();
+  // number at the UV-triangle centroid
+  x.fillStyle = '#c8ff4d';
+  x.shadowColor = '#aaff00';
+  x.shadowBlur = 22;
+  x.font = '800 92px Cinzel, Georgia, serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(String(n), 128, 148);
+  if (n === 6 || n === 9) {  // disambiguating underline
+    x.fillRect(98, 202, 60, 8);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+const dieGeo = new THREE.IcosahedronGeometry(DIE_RADIUS, 0); // 20 faces, non-indexed
+dieGeo.clearGroups();
+const dieMats = [];
+const uvArr = new Float32Array(dieGeo.attributes.position.count * 2);
+const faceNormals = [];
+const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+for (let f = 0; f < 20; f++) {
+  dieGeo.addGroup(f * 3, 3, f);
+  dieMats.push(new THREE.MeshStandardMaterial({
+    map: faceTexture(f + 1),
+    roughness: 0.25,
+    metalness: 0.45,
+    emissive: 0x1a3508,
+    emissiveIntensity: 0.7,
+    flatShading: true,
+  }));
+  // map each triangle onto the same canvas triangle
+  const i = f * 3 * 2;
+  uvArr[i]     = 0.5;  uvArr[i + 1] = 0.97; // apex
+  uvArr[i + 2] = 0.05; uvArr[i + 3] = 0.19;
+  uvArr[i + 4] = 0.95; uvArr[i + 5] = 0.19;
+  // local-space face normal (for landing orientation)
+  const p = dieGeo.attributes.position;
+  vA.fromBufferAttribute(p, f * 3);
+  vB.fromBufferAttribute(p, f * 3 + 1);
+  vC.fromBufferAttribute(p, f * 3 + 2);
+  faceNormals.push(vB.clone().sub(vA).cross(vC.clone().sub(vA)).normalize());
+}
+dieGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
+const die = new THREE.Mesh(dieGeo, dieMats);
+die.position.set(0, BASE_Y, 0);
+scene.add(die);
+
+// faint wireframe cage for that arcane look
+const cage = new THREE.LineSegments(
+  new THREE.EdgesGeometry(dieGeo),
+  new THREE.LineBasicMaterial({ color: 0xaaff00, transparent: true, opacity: 0.5 })
+);
+die.add(cage);
+
+/* ---------- orbiting companion dice (d4 d6 d8 d12) ---------- */
+const companions = [];
+const compGeos = [
+  new THREE.TetrahedronGeometry(0.42),
+  new THREE.BoxGeometry(0.58, 0.58, 0.58),
+  new THREE.OctahedronGeometry(0.44),
+  new THREE.DodecahedronGeometry(0.44),
+];
+compGeos.forEach((g, i) => {
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+    color: 0x14290e, roughness: 0.3, metalness: 0.5,
+    emissive: 0x4d8f12, emissiveIntensity: 0.55, flatShading: true,
+  }));
+  const wire = new THREE.LineSegments(
+    new THREE.EdgesGeometry(g),
+    new THREE.LineBasicMaterial({ color: 0x7ed321, transparent: true, opacity: 0.7 })
+  );
+  m.add(wire);
+  m.userData.phase = (i / 4) * Math.PI * 2;
+  m.userData.r = 4.2 + i * 0.35;
+  m.userData.spin = 0.4 + Math.random() * 0.5;
+  scene.add(m);
+  companions.push(m);
+});
+
+/* ---------- rising dew bubbles ---------- */
+const BUBBLES = 220;
+const bubbleGeo = new THREE.BufferGeometry();
+const bPos = new Float32Array(BUBBLES * 3);
+const bVel = new Float32Array(BUBBLES);
+for (let i = 0; i < BUBBLES; i++) {
+  bPos[i * 3]     = (Math.random() - 0.5) * 36;
+  bPos[i * 3 + 1] = Math.random() * 16 - 1.4;
+  bPos[i * 3 + 2] = (Math.random() - 0.5) * 36;
+  bVel[i] = 0.25 + Math.random() * 0.8;
+}
+bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+const bubbles = new THREE.Points(bubbleGeo, new THREE.PointsMaterial({
+  color: 0x9fff2e, size: 0.07, transparent: true, opacity: 0.55,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+scene.add(bubbles);
+
+/* ---------- crit burst particles ---------- */
+const BURST = 120;
+const burstGeo = new THREE.BufferGeometry();
+const burstPos = new Float32Array(BURST * 3);
+const burstVel = [];
+burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+const burst = new THREE.Points(burstGeo, new THREE.PointsMaterial({
+  color: 0xd6ff5e, size: 0.14, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+scene.add(burst);
+let burstLife = 0;
+
+function fireBurst() {
+  for (let i = 0; i < BURST; i++) {
+    burstPos[i * 3] = die.position.x;
+    burstPos[i * 3 + 1] = die.position.y;
+    burstPos[i * 3 + 2] = die.position.z;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    const sp = 3 + Math.random() * 5;
+    burstVel[i] = new THREE.Vector3(
+      Math.sin(ph) * Math.cos(th) * sp,
+      Math.abs(Math.cos(ph)) * sp,
+      Math.sin(ph) * Math.sin(th) * sp
+    );
+  }
+  burstGeo.attributes.position.needsUpdate = true;
+  burstLife = 1;
+}
+
+/* ============================================================
+   DICE ROLL STATE MACHINE
+============================================================ */
+const resultEl = document.getElementById('result');
+const numEl = resultEl.querySelector('.num');
+const flavorEl = resultEl.querySelector('.flavor');
+const rollBtn = document.getElementById('roll-btn');
+
+const FLAVOR = {
+  1:  "Critical fumble. You spilled the Dew on your keyboard. -2 to everything.",
+  20: "NATURAL 20 — CRITICAL HIT! You chug the entire bottle. Inspiration gained.",
+  low:  ["The dice gods demand more caffeine.", "A goblin steals your semicolon.", "You miss. The bug remains."],
+  mid:  ["A solid swing. The merge conflict yields.", "You hit! The deploy survives.", "Passable. The Dew approves."],
+  high: ["Devastating blow! The legacy code crumbles.", "The compiler bows to you.", "Almost heroic. Almost."],
+};
+function flavorFor(n) {
+  if (FLAVOR[n]) return FLAVOR[n];
+  const bucket = n <= 7 ? FLAVOR.low : n <= 14 ? FLAVOR.mid : FLAVOR.high;
+  return bucket[Math.floor(Math.random() * bucket.length)];
+}
+
+// section seals: roll the listed number (or higher; contact needs exactly 20)
+const UNLOCKS = {
+  quests:  { need: 10, key: 'dd_quests', label: 'QUESTS' },
+  stats:   { need: 15, key: 'dd_stats',  label: 'STATS' },
+  contact: { need: 20, key: 'dd_raven',  label: 'SEND A RAVEN', exact: true },
+};
+const unlocked = {};
+for (const k in UNLOCKS) unlocked[k] = localStorage.getItem(UNLOCKS[k].key) === '1';
+
+const UP = new THREE.Vector3(0, 1, 0);
+// tilted toward the camera so the rolled face is readable from the viewing angle
+const FACE_VIEW = new THREE.Vector3(0, 0.4, 0.92).normalize();
+
+// orientation that points face f at the camera with its number upright
+function faceQuaternion(f) {
+  const p = dieGeo.attributes.position;
+  const a = new THREE.Vector3().fromBufferAttribute(p, f * 3); // apex of the UV triangle
+  const b = new THREE.Vector3().fromBufferAttribute(p, f * 3 + 1);
+  const c = new THREE.Vector3().fromBufferAttribute(p, f * 3 + 2);
+  const n = faceNormals[f];
+  const centroid = a.clone().add(b).add(c).multiplyScalar(1 / 3);
+  const texUp = a.sub(centroid).projectOnPlane(n).normalize();
+  const mSrc = new THREE.Matrix4().makeBasis(texUp.clone().cross(n), texUp, n);
+  const upT = new THREE.Vector3(0, 1, 0).projectOnPlane(FACE_VIEW).normalize();
+  const mDst = new THREE.Matrix4().makeBasis(upT.clone().cross(FACE_VIEW), upT, FACE_VIEW);
+  return new THREE.Quaternion().setFromRotationMatrix(mDst)
+    .multiply(new THREE.Quaternion().setFromRotationMatrix(mSrc).invert());
+}
+let state = 'idle';          // idle | tumble | settle
+let hasRolled = false;
+let rollT = 0;
+const TUMBLE_DUR = 1.4, SETTLE_DUR = 0.9;
+let tumbleAxis = new THREE.Vector3();
+let qStart = new THREE.Quaternion();
+let qTarget = new THREE.Quaternion();
+let pendingResult = 0;
+
+function startRoll() {
+  if (state !== 'idle') return;
+  cancelDndSchool();
+  state = 'tumble';
+  rollT = 0;
+  pendingResult = window.__loadedDice || (1 + Math.floor(Math.random() * 20));
+  tumbleAxis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+  // land with the chosen face at the camera, number upright, plus a small random tilt
+  qTarget.copy(faceQuaternion(pendingResult - 1));
+  const tilt = new THREE.Quaternion().setFromAxisAngle(FACE_VIEW, (Math.random() - 0.5) * 0.5);
+  qTarget.premultiply(tilt);
+  resultEl.classList.remove('show');
+  rollBtn.disabled = true;
+}
+
+function finishRoll() {
+  state = 'idle';
+  hasRolled = true;
+  rollBtn.disabled = false;
+  numEl.textContent = pendingResult;
+  numEl.className = 'num' + (pendingResult === 20 ? ' crit' : pendingResult === 1 ? ' fumble' : '');
+  flavorEl.textContent = flavorFor(pendingResult);
+  resultEl.classList.add('show');
+  if (pendingResult === 20) fireBurst();
+  const newly = [];
+  for (const k in UNLOCKS) {
+    const u = UNLOCKS[k];
+    const hit = u.exact ? pendingResult === u.need : pendingResult >= u.need;
+    if (hit && !unlocked[k]) {
+      unlocked[k] = true;
+      localStorage.setItem(u.key, '1');
+      newly.push(u.label);
+    }
+  }
+  if (newly.length) {
+    flavorEl.textContent += ` 📜 Seal broken — ${newly.join(' & ')} unlocked!`;
+    refreshNavLocks();
+    const active = document.querySelector('nav button.active');
+    if (active) renderSection(active.dataset.section);
+  }
+  if (pendingResult === 1) shake = 0.45;
+  if (pendingResult < 5) sendToDndSchool();
+}
+
+/* under 5? back to D&D school. */
+const DND_SCHOOL = 'https://www.youtube.com/results?search_query=how+to+play+dungeons+and+dragons+for+beginners';
+let schoolTimer = null;
+function cancelDndSchool(resisted) {
+  if (!schoolTimer) return;
+  clearInterval(schoolTimer);
+  schoolTimer = null;
+  removeEventListener('pointerdown', onResist, true);
+  if (resisted) flavorEl.textContent = 'Fate resisted. The dice gods are watching, though.';
+}
+function onResist() { cancelDndSchool(true); }
+function sendToDndSchool() {
+  const base = flavorEl.textContent;
+  let n = 4;
+  const update = () => {
+    flavorEl.textContent = `${base} Under 5?! Sending you back to D&D school in ${n}… (click to resist fate)`;
+  };
+  schoolTimer = setInterval(() => {
+    n--;
+    if (n <= 0) {
+      cancelDndSchool();
+      window.location.href = DND_SCHOOL;
+    } else update();
+  }, 1000);
+  update();
+  setTimeout(() => addEventListener('pointerdown', onResist, true), 150);
+}
+
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+
+/* ---------- interaction ---------- */
+rollBtn.addEventListener('click', startRoll);
+const ray = new THREE.Raycaster();
+const mouseNDC = new THREE.Vector2();
+canvas.addEventListener('pointerdown', e => {
+  mouseNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouseNDC, camera);
+  if (ray.intersectObject(die, false).length) startRoll();
+});
+canvas.addEventListener('pointermove', e => {
+  mouseNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouseNDC, camera);
+  canvas.style.cursor = ray.intersectObject(die, false).length ? 'pointer' : 'default';
+  parallaxX = mouseNDC.x;
+  parallaxY = mouseNDC.y;
+});
+
+/* ============================================================
+   PANELS (character sheet)
+============================================================ */
+/* Found the loot stash without rolling for it?
+   "I guess devs never play games fairly." — the management */
+const SECTIONS = {
+  about: `
+    <h2>ABOUT</h2>
+    <div class="check">HISTORY CHECK · DC 10 · PASSED</div>
+    <p>I'm <em>dew_Drunk</em> — Prabhanshu Singh Sikarwar on official
+    scrolls. Not drunk on anything stronger than Mountain Dew, but at
+    3am the line gets blurry.</p>
+    <p>BITS Pilani CS graduate, former Site Reliability Engineer at
+    Mindgate Solutions, where I kept UPI payment rails standing while
+    millions of transactions marched across them. These days I build
+    things that feel alive — 3D web experiences, interfaces that reward
+    curiosity, and the occasional cursed shader. My origin story:
+    rolled a d20 to decide between sleep and learning Three.js. It
+    landed on this page.</p>
+    <p><em>"The best interfaces don't explain themselves — they reveal
+    themselves."</em></p>
+    <p>At the table, I main a muscular monk — fists first, questions
+    later, unarmored defense courtesy of deadline-induced adrenaline.</p>
+    <p><em>Languages known:</em> Java, JavaScript, Dart, Common, and a
+    little Draconic (regex).</p>
+    <p><em>Titles held:</em> KVPY Scholar (IISc), CodeChef 4★ (peak 1950),
+    Google KickStart 2021 — Rank 2729.</p>`,
+  stats: () => unlocked.stats ? `
+    <h2>ABILITY SCORES</h2>
+    <div class="check">POINT BUY · DEW-ADJUSTED</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="ab">STR</div><div class="sc">17</div><div class="mod">muscular monk</div></div>
+      <div class="stat"><div class="ab">DEX</div><div class="sc">14</div><div class="mod">hunt & peck</div></div>
+      <div class="stat"><div class="ab">CON</div><div class="sc">18</div><div class="mod">runs on Dew</div></div>
+      <div class="stat"><div class="ab">INT</div><div class="sc">16</div><div class="mod">reads docs</div></div>
+      <div class="stat"><div class="ab">WIS</div><div class="sc">10</div><div class="mod">ships Fridays</div></div>
+      <div class="stat"><div class="ab">CHA</div><div class="sc">13</div><div class="mod">good READMEs</div></div>
+    </div>
+    <div class="skill-row"><span>Three.js / WebGL</span><span class="pips">●●●●●</span></div>
+    <div class="skill-row"><span>Java / Spring / Redis</span><span class="pips">●●●●○</span></div>
+    <div class="skill-row"><span>JavaScript / CSS / HTML</span><span class="pips">●●●●○</span></div>
+    <div class="skill-row"><span>Flutter / Dart</span><span class="pips">●●●●○</span></div>
+    <div class="skill-row"><span>Unity3D / Blender / ARCore</span><span class="pips">●●●○○</span></div>
+    <div class="skill-row"><span>Saving throws vs. scope creep</span><span class="pips">●○○○○</span></div>` : `
+    <h2>ABILITY SCORES</h2>
+    <div class="check">🔒 SEALED · REQUIRES A ROLL OF 15+</div>
+    <p>The character sheet resists your Identify spell. Roll the d20 —
+    a 15 or higher reveals the build.</p>
+    <div class="stat-grid sealed">
+      <div class="stat"><div class="ab">STR</div><div class="sc">?</div><div class="mod">unknown</div></div>
+      <div class="stat"><div class="ab">DEX</div><div class="sc">?</div><div class="mod">unknown</div></div>
+      <div class="stat"><div class="ab">CON</div><div class="sc">?</div><div class="mod">unknown</div></div>
+      <div class="stat"><div class="ab">INT</div><div class="sc">?</div><div class="mod">unknown</div></div>
+      <div class="stat"><div class="ab">WIS</div><div class="sc">?</div><div class="mod">unknown</div></div>
+      <div class="stat"><div class="ab">CHA</div><div class="sc">?</div><div class="mod">unknown</div></div>
+    </div>
+    <p class="lock-hint">30% per roll. The sheet judges the impatient.</p>`,
+  quests: () => unlocked.quests ? `
+    <h2>COMPLETED QUESTS</h2>
+    <div class="check">LEGEND LORE · RECENT CAMPAIGNS</div>
+    <div class="quest">
+      <h3>⚔ CBDC–UPI Interoperability</h3>
+      <div class="meta">EPIC QUEST · JAVA · SPRING · REDIS · HDFC BANK</div>
+      <p>Resolved critical interoperability issues between CBDC and
+      UPI systems at Mindgate Solutions, working directly on HDFC
+      Bank's payment infrastructure. The gold actually flowed.</p>
+    </div>
+    <div class="quest">
+      <h3>🎯 AimTrainer</h3>
+      <div class="meta">SIDE QUEST · THREE.JS · WEBGL</div>
+      <p>Aim-Labs-inspired trainer for esports hand-eye coordination.
+      Dynamic Three.js lighting reacts to accuracy and skill level;
+      respawn placement derived from Fitts' Law.</p>
+    </div>
+    <div class="quest">
+      <h3>🔮 FingerGesture 3D</h3>
+      <div class="meta">ARCANE QUEST · UNITY3D · ARCORE · BLENDER</div>
+      <p>Live AR model generation with finger gestures. Android ARCore
+      and XR detect 3D planes via camera, conjure pixelated models,
+      and export them as FBX files.</p>
+    </div>
+    <div class="quest">
+      <h3>🏰 Guild History</h3>
+      <div class="meta">CAMPAIGN LOG · WORK EXPERIENCE</div>
+      <p><em>Mindgate Solutions</em> — Site Reliability Engineer (2023–24):
+      solved production fires and streamlined UPI API bottlenecks across
+      banks and PSPs.<br><br>
+      <em>Siply</em> — Full Stack Intern (2022): shipped Gold Savings &
+      Chit Fund products to 1M+ users with Flutter Web.<br><br>
+      <em>E-Connect Solutions</em> — Backend Intern (2021): tweet
+      sentiment analysis pipeline with Twitter API, Tweepy and MongoDB.</p>
+    </div>` : `
+    <h2>QUEST LOG</h2>
+    <div class="check">🔒 SEALED · REQUIRES A ROLL OF 10+</div>
+    <p>The quest log is bound in goblin-hide. Roll the d20 — a 10 or
+    higher loosens the straps.</p>
+    <div class="quest sealed">
+      <h3>⚔ ████–███ ████████████████</h3>
+      <div class="meta">EPIC QUEST · ████ · ██████ · █████</div>
+      <p>████████ ████████ █████████████████ ██████ ███████ ███ ███
+      ███████ ██ ████████ █████████ ██████████████.</p>
+    </div>
+    <div class="quest sealed">
+      <h3>🎯 ██████████</h3>
+      <div class="meta">SIDE QUEST · ████████ · █████</div>
+      <p>███-████-████████ ███████ ███ ███████ ████-███ ████████████.</p>
+    </div>
+    <p class="lock-hint">Even-money odds. Surely the dice like you.</p>`,
+  contact: () => unlocked.contact ? `
+    <h2>SEND A RAVEN</h2>
+    <div class="check">CRITICAL SUCCESS · SEAL BROKEN</div>
+    <p>You rolled a natural 20. The raven acknowledges your worth and
+    awaits your message.</p>
+    <a class="contact-link" href="mailto:prabhanshusinghsikarwar@gmail.com"><span>✉</span> prabhanshusinghsikarwar@gmail.com</a>
+    <a class="contact-link" href="https://www.linkedin.com/in/prabhanshu-singh-sikarwar/" target="_blank"><span>※</span> linkedin/prabhanshu-singh-sikarwar</a>` : `
+    <h2>SEND A RAVEN</h2>
+    <div class="check">🔒 SEALED · REQUIRES NATURAL 20</div>
+    <p>The contact scroll answers only to critical success. Roll the
+    d20 — land a natural 20 and the seal breaks.</p>
+    <div class="contact-link sealed"><span>✉</span> ████████████████████@█████.com</div>
+    <div class="contact-link sealed"><span>※</span> linkedin/█████████-█████-████████</div>
+    <p class="lock-hint">5% per roll. The dice gods admire persistence.</p>`,
+};
+
+const panel = document.getElementById('panel');
+const panelContent = document.getElementById('panel-content');
+const navBtns = document.querySelectorAll('nav button');
+function renderSection(name) {
+  const sec = SECTIONS[name];
+  panelContent.innerHTML = typeof sec === 'function' ? sec() : sec;
+}
+function refreshNavLocks() {
+  navBtns.forEach(b => {
+    const name = b.dataset.section;
+    const locked = UNLOCKS[name] && !unlocked[name];
+    b.textContent = (locked ? '🔒 ' : '') + name.toUpperCase();
+  });
+}
+navBtns.forEach(b => b.addEventListener('click', () => {
+  navBtns.forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  renderSection(b.dataset.section);
+  panel.classList.add('open');
+}));
+refreshNavLocks();
+panel.querySelector('.close').addEventListener('click', () => {
+  panel.classList.remove('open');
+  navBtns.forEach(x => x.classList.remove('active'));
+});
+
+/* ============================================================
+   ANIMATION LOOP
+============================================================ */
+let parallaxX = 0, parallaxY = 0, shake = 0;
+const clock = new THREE.Clock();
+const dq = new THREE.Quaternion();
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  /* die behaviour */
+  if (state === 'idle') {
+    if (!hasRolled) die.rotation.y += dt * 0.25; // keep the rolled face visible
+    die.position.y = BASE_Y + Math.sin(t * 1.3) * 0.12;
+  } else if (state === 'tumble') {
+    rollT += dt;
+    const k = Math.min(rollT / TUMBLE_DUR, 1);
+    const speed = 16 * (1 - k * 0.55);
+    tumbleAxis.x += (Math.random() - 0.5) * dt * 2;
+    tumbleAxis.normalize();
+    dq.setFromAxisAngle(tumbleAxis, speed * dt);
+    die.quaternion.premultiply(dq);
+    die.position.y = BASE_Y + Math.sin(Math.PI * k) * 2.4;
+    if (k >= 1) {
+      state = 'settle';
+      rollT = 0;
+      qStart.copy(die.quaternion);
+    }
+  } else if (state === 'settle') {
+    rollT += dt;
+    const k = Math.min(rollT / SETTLE_DUR, 1);
+    die.quaternion.slerpQuaternions(qStart, qTarget, easeOut(k));
+    // damped landing bounce
+    die.position.y = BASE_Y + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.35 * (1 - k);
+    if (k >= 1) finishRoll();
+  }
+
+  /* companions orbit */
+  companions.forEach(m => {
+    const a = t * 0.22 + m.userData.phase;
+    m.position.set(Math.cos(a) * m.userData.r, 1.1 + Math.sin(t * 0.7 + m.userData.phase) * 0.5, Math.sin(a) * m.userData.r);
+    m.rotation.x += dt * m.userData.spin;
+    m.rotation.y += dt * m.userData.spin * 0.7;
+  });
+
+  /* bubbles rise */
+  const bp = bubbleGeo.attributes.position.array;
+  for (let i = 0; i < BUBBLES; i++) {
+    bp[i * 3 + 1] += bVel[i] * dt;
+    bp[i * 3] += Math.sin(t * 1.5 + i) * dt * 0.12;
+    if (bp[i * 3 + 1] > 15) bp[i * 3 + 1] = -1.4;
+  }
+  bubbleGeo.attributes.position.needsUpdate = true;
+
+  /* crit burst */
+  if (burstLife > 0) {
+    burstLife = Math.max(0, burstLife - dt * 0.7);
+    for (let i = 0; i < BURST; i++) {
+      burstVel[i].y -= 6 * dt;
+      burstPos[i * 3] += burstVel[i].x * dt;
+      burstPos[i * 3 + 1] += burstVel[i].y * dt;
+      burstPos[i * 3 + 2] += burstVel[i].z * dt;
+    }
+    burstGeo.attributes.position.needsUpdate = true;
+    burst.material.opacity = burstLife;
+  }
+
+  /* camera parallax + fumble shake */
+  shake = Math.max(0, shake - dt);
+  const sx = shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0;
+  const sy = shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0;
+  camera.position.x += (parallaxX * 1.6 - camera.position.x) * 0.04 + sx;
+  camera.position.y += (2.6 + parallaxY * 0.8 - camera.position.y) * 0.04 + sy;
+  camera.lookAt(die.position.x, 1.1, die.position.z);
+
+  renderer.render(scene, camera);
+}
+tick();
+
+console.log('%c🎲 Inspecting instead of rolling?', 'color:#aaff00;font-size:16px;font-weight:bold');
+console.log('%c"I guess devs never play games fairly." — dew_Drunk', 'color:#7ed321;font-size:12px');
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
